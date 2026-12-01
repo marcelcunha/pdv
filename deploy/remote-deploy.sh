@@ -81,7 +81,8 @@ artisan migrate --force
 
 log "Otimizando"
 artisan optimize
-artisan storage:link --force >/dev/null
+# Created by the SSH user: public/ is not writable by ARTISAN_AS.
+ln -sfn "$SHARED/storage/app/public" "$RELEASE/public/storage"
 
 log "Ativando release"
 ln -sfn "$RELEASE" "$DEPLOY_PATH/current.tmp"
