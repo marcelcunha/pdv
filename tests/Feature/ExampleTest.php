@@ -9,10 +9,16 @@ class ExampleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_returns_a_successful_response()
+    public function test_home_redirects_to_the_dashboard()
     {
-        $response = $this->get(route('home'));
+        $this->get(route('home'))->assertRedirect('/dashboard');
+    }
 
-        $response->assertOk();
+    public function test_guests_hitting_home_end_up_on_login()
+    {
+        $this->followingRedirects()
+            ->get(route('home'))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('auth/login'));
     }
 }

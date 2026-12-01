@@ -161,7 +161,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Registration disabled: users are created with `php artisan user:create`.
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

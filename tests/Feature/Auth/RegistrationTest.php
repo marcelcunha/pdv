@@ -2,38 +2,56 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Laravel\Fortify\Features;
 use Tests\TestCase;
 
 class RegistrationTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void
+    public function test_public_registration_is_disabled()
     {
-        parent::setUp();
+        $this->get('/register')->assertNotFound();
 
-        $this->skipUnlessFortifyHas(Features::registration());
-    }
-
-    public function test_registration_screen_can_be_rendered()
-    {
-        $response = $this->get(route('register'));
-
-        $response->assertOk();
-    }
-
-    public function test_new_users_can_register()
-    {
-        $response = $this->post(route('register.store'), [
-            'name' => 'Test User',
-            'email' => 'test@example.com',
+        $this->post('/register', [
+            'name' => 'Intruso',
+            'email' => 'intruso@example.com',
             'password' => 'password',
             'password_confirmation' => 'password',
-        ]);
+        ])->assertNotFound();
 
-        $this->assertAuthenticated();
-        $response->assertRedirect(route('dashboard', absolute: false));
+        $this->assertGuest();
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_user_can_be_created_from_the_command_line()
+    {
+        $this->artisan('user:create')
+            ->expectsQuestion('Nome', 'Marcel')
+            ->expectsQuestion('E-mail', 'marcel@example.com')
+            ->expectsQuestion('Senha', 'senha-forte-123')
+            ->expectsQuestion('Confirme a senha', 'senha-forte-123')
+            ->assertSuccessful();
+
+        $user = User::where('email', 'marcel@example.com')->firstOrFail();
+        $this->assertNotNull($user->email_verified_at);
+
+        $this->post(route('login.store'), ['email' => 'marcel@example.com', 'password' => 'senha-forte-123']);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_create_user_command_rejects_duplicate_email()
+    {
+        User::factory()->create(['email' => 'marcel@example.com']);
+
+        $this->artisan('user:create')
+            ->expectsQuestion('Nome', 'Outro')
+            ->expectsQuestion('E-mail', 'marcel@example.com')
+            ->expectsQuestion('Senha', 'senha-forte-123')
+            ->expectsQuestion('Confirme a senha', 'senha-forte-123')
+            ->assertFailed();
+
+        $this->assertSame(1, User::count());
     }
 }
