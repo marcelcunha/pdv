@@ -17,10 +17,12 @@ class DatabaseSeeder extends Seeder
 
     public function run(RecordStockMovement $recordStockMovement): void
     {
-        $user = User::factory()->create([
-            'name' => 'Admin',
-            'email' => 'admin@example.com',
-        ]);
+        $user = User::where('email', 'admin@example.com')->first()
+            ?? User::factory()->create([
+                'name' => 'Admin',
+                'email' => 'admin@example.com',
+                'password' => bcrypt('password'),
+            ]);
 
         $catalog = [
             'Camisetas' => [['Camiseta Básica', 2490, 5990], ['Camiseta Estampada', 3290, 7990]],
@@ -34,16 +36,24 @@ class DatabaseSeeder extends Seeder
         $seq = 1;
 
         foreach ($catalog as $categoryName => $items) {
-            $category = Category::create(['name' => $categoryName]);
+            $category = Category::firstOrCreate(['name' => $categoryName]);
 
             foreach ($items as [$name, $cost, $price]) {
                 foreach ($sizes as $size) {
                     $color = $colors[$seq % count($colors)];
 
+                    $sku = sprintf('SKU-%04d', $seq);
+
+                    if (Product::withTrashed()->where('sku', $sku)->exists()) {
+                        $seq++;
+
+                        continue;
+                    }
+
                     $product = Product::create([
                         'category_id' => $category->id,
                         'name' => "{$name} {$size} {$color}",
-                        'sku' => sprintf('SKU-%04d', $seq),
+                        'sku' => $sku,
                         'barcode' => sprintf('789000000%04d', $seq),
                         'size' => $size,
                         'color' => $color,
@@ -65,6 +75,8 @@ class DatabaseSeeder extends Seeder
             }
         }
 
-        Customer::factory(10)->create();
+        if (Customer::count() === 0) {
+            Customer::factory(10)->create();
+        }
     }
 }
